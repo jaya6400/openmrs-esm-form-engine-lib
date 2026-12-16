@@ -939,6 +939,50 @@ describe('ObsAdapter - getInitialValue', () => {
     ]);
   });
 
+  it('should resolve a saved file by the attachment UUID stored in the obs value', async () => {
+    const field: FormField = {
+      label: 'Upload document',
+      type: 'obs',
+      questionOptions: { rendering: 'file', allowMultiple: true },
+      meta: {},
+      id: 'uploadDocument',
+    };
+    const attachmentUuid = '0b679aa3-691f-4629-9404-5dd4ec1e0607';
+    const obsUuid = 'd40f98c4-a60a-498b-a7c6-07d6cc75a8d1';
+    const encounter = {
+      uuid: 'encounter-uuid',
+      obs: [
+        {
+          uuid: obsUuid,
+          formFieldNamespace: 'rfe-forms',
+          formFieldPath: 'rfe-forms-uploadDocument',
+          value: { uuid: attachmentUuid },
+        },
+      ],
+    };
+    mockGetAttachmentByUuid.mockResolvedValue({
+      data: {
+        uuid: attachmentUuid,
+        filename: 'document.pdf',
+        comment: 'Uploaded document',
+        bytesContentFamily: 'PDF',
+      },
+    } as any);
+
+    const initialValue = await ObsAdapter.getInitialValue(field, encounter, formContext);
+
+    expect(mockGetAttachmentByUuid).toHaveBeenLastCalledWith(attachmentUuid, expect.any(AbortController));
+    expect(initialValue).toEqual([
+      {
+        uuid: attachmentUuid,
+        base64Content: `openmrs/ws/rest/v1/attachment/${attachmentUuid}/bytes`,
+        fileName: 'document.pdf',
+        fileDescription: 'Uploaded document',
+        fileType: 'pdf',
+      },
+    ]);
+  });
+
   it('should get initial values for obs-group members', async () => {
     // setup
     const basePath = 'rfe-forms-';

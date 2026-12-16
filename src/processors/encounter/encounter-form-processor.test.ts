@@ -1,6 +1,6 @@
 import { EncounterFormProcessor } from './encounter-form-processor';
 import { vi, describe, it, expect, test, beforeEach, afterEach, type Mock, type MockInstance } from 'vitest';
-import { showSnackbar } from '@openmrs/esm-framework';
+import { getAttachmentByUuid, showSnackbar } from '@openmrs/esm-framework';
 import {
   createAttachment,
   saveEncounter,
@@ -608,6 +608,46 @@ describe('EncounterFormProcessor', () => {
      * `hydrateRepeatField` reads both unguarded; without them repeat hydration throws.
      */
     const storedEncounter = (obs: unknown[]) => ({ uuid: 'encounter-uuid', obs, orders: [], diagnoses: [] } as never);
+
+    it('hydrates a file field into encounter initial values using the referenced attachment UUID', async () => {
+      const attachmentUuid = '0b679aa3-691f-4629-9404-5dd4ec1e0607';
+      const field = buildField({
+        id: 'uploadDocument',
+        questionOptions: { rendering: 'file', allowMultiple: true },
+      });
+      vi.mocked(getAttachmentByUuid).mockResolvedValue({
+        data: {
+          uuid: attachmentUuid,
+          filename: 'document.pdf',
+          comment: 'Uploaded document',
+          bytesContentFamily: 'PDF',
+        },
+      } as any);
+      const context = createTestFormContext({
+        sessionMode: 'edit',
+        formFields: [field],
+        domainObjectValue: storedEncounter([
+          {
+            uuid: 'd40f98c4-a60a-498b-a7c6-07d6cc75a8d1',
+            formFieldPath: 'rfe-forms-uploadDocument',
+            value: attachmentUuid,
+          },
+        ]),
+      });
+
+      const initialValues = await context.processor.getInitialValues(context);
+
+      expect(getAttachmentByUuid).toHaveBeenLastCalledWith(attachmentUuid, expect.any(AbortController));
+      expect(initialValues.uploadDocument).toEqual([
+        expect.objectContaining({
+          uuid: attachmentUuid,
+          fileName: 'document.pdf',
+          fileDescription: 'Uploaded document',
+          fileType: 'pdf',
+        }),
+      ]);
+      expect(field.meta.initialValue.refinedValue).toEqual(initialValues.uploadDocument);
+    });
 
     it('seeds per-rendering empty values and skips groups when there is no encounter', async () => {
       const group = buildObsGroup('vitals', [buildField({ id: 'systolic', questionOptions: { rendering: 'number' } })]);

@@ -340,14 +340,15 @@ function isBoundToAnotherField(obs: OpenmrsObs, field: FormField, formFields: Ar
 async function resolveAttachmentsFromObs(field: FormField, obs: OpenmrsObs[]) {
   const abortController = new AbortController();
   const attachments = await Promise.all(
-    obs.map((obs) =>
-      getAttachmentByUuid(obs.uuid, abortController)
+    obs.map((obs) => {
+      const attachmentUuid = typeof obs.value === 'string' ? obs.value : obs.value?.uuid ?? obs.uuid;
+      return getAttachmentByUuid(attachmentUuid, abortController)
         .then((response) => response.data)
         .catch((error) => {
-          console.error(`Failed to fetch attachment ${obs.uuid}:`, error);
+          console.error(`Failed to fetch attachment ${attachmentUuid}:`, error);
           return null;
-        }),
-    ),
+        });
+    }),
   );
 
   field.meta.initialValue = {
